@@ -568,4 +568,14 @@
     <string name="bpe_notif_ends_title">%1$s se termine dans %2$dm</string>
     <string name="bpe_notif_incoming_title">%1$s dans %2$dm</string>
     <string name="bpe_notif_body">%1$dm avant %2$s à %3$s [%4$s]</string>
+    <string name="alert_progress_title">Affichage de la progression</string>
+    <string name="alert_progress_desc">Affiché dans les alarmes et les notifications répétées.</string>
+    <string name="alert_progress_percent" formatted="false">% écoulé</string>
+    <string name="alert_progress_percent_example" formatted="false">ex. 50% écoulé</string>
+    <string name="alert_progress_remaining_option">Temps restant</string>
+    <string name="alert_progress_remaining_example">ex. 29 minutes restantes</string>
+    <string name="alert_progress_both_option">Les deux</string>
+    <string name="alert_progress_both_example" formatted="false">ex. 50% écoulé, 29 minutes restantes</string>
+    <string name="alert_progress_remaining">%1$s restantes</string>
+    <string name="alert_progress_both">%1$s, %2$s</string>
 </resources>

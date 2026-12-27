@@ -568,4 +568,14 @@
     <string name="bpe_notif_ends_title">%1$s berakhir dalam %2$dm</string>
     <string name="bpe_notif_incoming_title">%1$s dalam %2$dm</string>
     <string name="bpe_notif_body">%1$dm menuju %2$s di %3$s [%4$s]</string>
+    <string name="alert_progress_title">Tampilan progres</string>
+    <string name="alert_progress_desc">Ditampilkan di alarm dan notifikasi berulang.</string>
+    <string name="alert_progress_percent" formatted="false">% berlalu</string>
+    <string name="alert_progress_percent_example" formatted="false">mis. 50% berlalu</string>
+    <string name="alert_progress_remaining_option">Waktu tersisa</string>
+    <string name="alert_progress_remaining_example">mis. 29 menit tersisa</string>
+    <string name="alert_progress_both_option">Keduanya</string>
+    <string name="alert_progress_both_example" formatted="false">mis. 50% berlalu, 29 menit tersisa</string>
+    <string name="alert_progress_remaining">%1$s tersisa</string>
+    <string name="alert_progress_both">%1$s, %2$s</string>
 </resources>

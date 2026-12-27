@@ -12,12 +12,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.meeqat.app.MainActivity
 import com.meeqat.app.R
+import com.meeqat.app.domain.alarm.AlertProgressDisplay
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.localized
 import com.meeqat.app.platform.alarm.AlarmRingingService
 import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.RepeatSpec
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
+import com.meeqat.app.platform.alarm.formatWindowProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,7 +33,18 @@ class AthanTriggerReceiver : BroadcastReceiver() {
         val isReminder = intent.getBooleanExtra(EXTRA_IS_REMINDER, false)
         val playAudio = intent.getBooleanExtra(EXTRA_PLAY_AUDIO, true)
         val title = intent.getStringExtra(EXTRA_TITLE) ?: context.getString(R.string.app_name)
-        val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
+        val rawBody = intent.getStringExtra(EXTRA_BODY).orEmpty()
+        val body = if (RepeatScheduler.isFollowUp(intent) && repeat != null) {
+            val display = AlertProgressDisplay.fromStorageKey(intent.getStringExtra(EXTRA_PROGRESS_DISPLAY))
+            context.localized().formatWindowProgress(
+                windowStartMillis = repeat.windowStartMillis,
+                windowEndMillis = repeat.endMillis,
+                nowMillis = System.currentTimeMillis(),
+                display = display,
+            ) ?: rawBody
+        } else {
+            rawBody
+        }
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 6001)
         val sound = MeeqatSound.fromStorageKey(intent.getStringExtra(EXTRA_SOUND_KEY))
         val customPath = intent.getStringExtra(EXTRA_CUSTOM_PATH)
@@ -141,6 +155,7 @@ class AthanTriggerReceiver : BroadcastReceiver() {
         const val EXTRA_SOUND_KEY = "extra_sound_key"
         const val EXTRA_CUSTOM_PATH = "extra_custom_path"
         const val EXTRA_DURATION_KEY = "extra_duration_key"
+        const val EXTRA_PROGRESS_DISPLAY = "extra_progress_display"
         const val EXTRA_IS_TEST = "extra_is_test"
     }
 }

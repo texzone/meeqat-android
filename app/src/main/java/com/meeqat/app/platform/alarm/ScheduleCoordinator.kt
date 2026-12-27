@@ -246,9 +246,18 @@ object ScheduleCoordinator {
         val ruleDesc = occ.rule.label.ifBlank { context.ruleDescription(occ.rule) }
 
         return Intent(context, AlarmTriggerReceiver::class.java).apply {
-            ActiveAlarmPayload.attach(this, settings, RepeatSpec.alarm(
-                occ.rule.id, occ.triggerAt, occ.rule.repeatMinutes, occ.windowEnd,
-            ))
+            ActiveAlarmPayload.attach(
+                intent = this,
+                settings = settings,
+                occurrence = RepeatSpec.alarm(
+                    id = occ.rule.id,
+                    start = occ.triggerAt,
+                    minutes = occ.rule.repeatMinutes,
+                    end = occ.windowEnd,
+                    windowStart = occ.windowStart,
+                ),
+                customLabel = occ.rule.label,
+            )
             putExtra(AlarmTriggerReceiver.EXTRA_DELIVERY_MODE, settings.alarmDeliveryMode.storageKey)
             putExtra(AlarmTriggerReceiver.EXTRA_SILENT_POPUP, settings.isSilentMode)
             putExtra(EXTRA_OCCURRENCE, "${occ.rule.id}/${occ.prayerLocalDate}")
@@ -326,6 +335,7 @@ object ScheduleCoordinator {
                     if (cfg.repeatMinutes > 0) {
                         val window = PrayerAlarmCalculator.resolveWindow(prayer, dayTimes, nextDay, settings.ishaWindowEndMode)
                         val spec = RepeatSpec.notification(prayer, prayerInstant, cfg.repeatMinutes, window.end)
+                        intent.putExtra(AthanTriggerReceiver.EXTRA_PROGRESS_DISPLAY, settings.alertProgressDisplay.storageKey)
                         RepeatScheduler.attach(intent, spec, settings.highReliabilityAthan)
                         candidates[spec.key] = intent
                     }
@@ -424,7 +434,14 @@ object ScheduleCoordinator {
             } else {
                 context.getString(R.string.bpe_notif_incoming_title, targetName, event.minutesRemaining)
             }
-            val body = context.getString(R.string.bpe_notif_body, event.minutesRemaining, targetName, locName, timeStr)
+            val body = event.windowStart?.let { winStart ->
+                context.formatWindowProgress(
+                    windowStartMillis = winStart.toEpochMilli(),
+                    windowEndMillis = event.targetTime.toEpochMilli(),
+                    nowMillis = event.fireAt.toEpochMilli(),
+                    display = settings.alertProgressDisplay,
+                )?.let { progress -> "$progress · $locName [$timeStr]" }
+            } ?: context.getString(R.string.bpe_notif_body, event.minutesRemaining, targetName, locName, timeStr)
 
             val intent = Intent(context, AthanTriggerReceiver::class.java).apply {
                 putExtra(AthanTriggerReceiver.EXTRA_IS_REMINDER, true)
@@ -532,9 +549,19 @@ object ScheduleCoordinator {
 
     internal fun testAlarmIntent(context: Context, settings: AppSettings, triggerMs: Long): Intent =
         Intent(context, AlarmTriggerReceiver::class.java).apply {
-            // Give the five-second tester a simulated window for previewing both controls.
+            // Give the five-second tester a simulated window (halfway elapsed) for previewing progress & snooze controls.
             val start = Instant.ofEpochMilli(triggerMs)
-            ActiveAlarmPayload.attach(this, settings, RepeatSpec.alarm(-1L, start, 0, start.plusSeconds(5400)))
+            ActiveAlarmPayload.attach(
+                intent = this,
+                settings = settings,
+                occurrence = RepeatSpec.alarm(
+                    id = -1L,
+                    start = start,
+                    minutes = 0,
+                    end = start.plusSeconds(5400),
+                    windowStart = start.minusSeconds(5400),
+                ),
+            )
             putExtra(AlarmTriggerReceiver.EXTRA_DELIVERY_MODE, settings.alarmDeliveryMode.storageKey)
             putExtra(AlarmTriggerReceiver.EXTRA_SILENT_POPUP, settings.isSilentMode)
             putExtra(AlarmRingingService.EXTRA_RULE_ID, -1L)

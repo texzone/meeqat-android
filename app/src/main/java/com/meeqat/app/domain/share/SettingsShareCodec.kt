@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.NightSky
 import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.AlertProgressDisplay
 import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
 import com.meeqat.app.domain.alarm.BeforePrayerEndsTarget
 import com.meeqat.app.domain.model.AlarmBackground
@@ -155,6 +156,7 @@ internal data class ShareableSettingsBundle(
     val personalization: PersonalizationSharePayload? = null,
     val appPreferences: AppPreferencesSharePayload? = null,
     val alarmDeliveryMode: AlarmDeliveryMode? = null,
+    val alertProgressDisplay: AlertProgressDisplay? = null,
     val beforePrayerEnds: BeforePrayerEndsConfig? = null,
     val ignoredPlatformExtrasCount: Int = 0,
 ) {
@@ -243,6 +245,7 @@ internal object SettingsShareCodec {
     const val FORMAT_VERSION = 1
     private const val ALERT_EXTRAS_TAG = 0x11
     private const val WALLPAPER_EXTRAS_TAG = 0x12
+    private const val ALERT_PROGRESS_TAG = 0x13
     private const val MAX_DECOMPRESSED_BYTES = 32_768
     private const val MAX_ALARM_RULES = 64
     private const val MAX_STRING_BYTES = 200
@@ -438,6 +441,21 @@ internal object SettingsShareCodec {
             writeVarUintByte(wallExtBytes.size, payloadOut)
             payloadOut.write(wallExtBytes)
         }
+        if ((ShareCategory.ALARMS in categories || ShareCategory.NOTIFICATIONS in categories) &&
+            settings.alertProgressDisplay != AlertProgressDisplay.BOTH
+        ) {
+            val progWriter = BitWriter()
+            val code = when (settings.alertProgressDisplay) {
+                AlertProgressDisplay.BOTH -> 0
+                AlertProgressDisplay.PERCENT_ELAPSED -> 1
+                AlertProgressDisplay.TIME_REMAINING -> 2
+            }
+            progWriter.writeBits(code, 2)
+            val progBytes = progWriter.finishBytes()
+            payloadOut.write(ALERT_PROGRESS_TAG)
+            writeVarUintByte(progBytes.size, payloadOut)
+            payloadOut.write(progBytes)
+        }
         val payload = payloadOut.toByteArray()
 
         var isCompressed = false
@@ -521,6 +539,7 @@ internal object SettingsShareCodec {
         val offset = intArrayOf(reader.byteOffset)
         var ignoredExtras = 0
         var alarmDeliveryMode: AlarmDeliveryMode? = null
+        var alertProgressDisplay: AlertProgressDisplay? = null
         var beforePrayerEnds: BeforePrayerEndsConfig? = null
         while (offset[0] < payload.size) {
             val tag = payload[offset[0]++].toInt() and 0xFF
@@ -560,6 +579,14 @@ internal object SettingsShareCodec {
                 val extReader = BitReader(slice)
                 val showText = extReader.readBit()
                 wallpaper = wallpaper?.let { it.copy(style = it.style.copy(showText = showText)) }
+            } else if (tag == ALERT_PROGRESS_TAG) {
+                val extReader = BitReader(slice)
+                alertProgressDisplay = when (extReader.readBits(2)) {
+                    0 -> AlertProgressDisplay.BOTH
+                    1 -> AlertProgressDisplay.PERCENT_ELAPSED
+                    2 -> AlertProgressDisplay.TIME_REMAINING
+                    else -> throw ShareCodeException.Corrupted
+                }
             } else {
                 ignoredExtras++
             }
@@ -575,6 +602,7 @@ internal object SettingsShareCodec {
             personalization = personalization,
             appPreferences = appPreferences,
             alarmDeliveryMode = alarmDeliveryMode,
+            alertProgressDisplay = alertProgressDisplay,
             beforePrayerEnds = beforePrayerEnds,
             ignoredPlatformExtrasCount = ignoredExtras,
         )
@@ -740,6 +768,8 @@ internal object SettingsShareCodec {
             settings = settings.copy(
                 highReliabilityAthan = notifs.highReliabilityAthan,
                 beforePrayerEnds = bundle.beforePrayerEnds ?: BeforePrayerEndsConfig(),
+                alertProgressDisplay = bundle.alertProgressDisplay
+                    ?: if (ShareCategory.ALARMS in effective) settings.alertProgressDisplay else AlertProgressDisplay.BOTH,
                 prayerNotifications = notifMap.toMap(),
             )
         }
@@ -762,6 +792,7 @@ internal object SettingsShareCodec {
             settings = settings.copy(
                 alarmsMasterEnabled = alarms.alarmsMasterEnabled,
                 alarmDeliveryMode = bundle.alarmDeliveryMode ?: AlarmDeliveryMode.FULL_SCREEN_ALARM,
+                alertProgressDisplay = bundle.alertProgressDisplay ?: AlertProgressDisplay.BOTH,
                 ishaWindowEndMode = alarms.ishaWindowEndMode,
                 snoozeOptions = alarms.snoozeOptions,
                 skippedAlarmDates = emptyMap(),

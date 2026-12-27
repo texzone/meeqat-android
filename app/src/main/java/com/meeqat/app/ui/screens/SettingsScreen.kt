@@ -85,6 +85,7 @@ import com.meeqat.app.R
 import com.meeqat.app.data.updater.GitHubReleaseClient
 import com.meeqat.app.data.updater.GitHubReleaseInfo
 import com.meeqat.app.data.updater.ReleaseNotesMarkdown
+import com.meeqat.app.domain.alarm.AlertProgressDisplay
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
@@ -283,6 +284,28 @@ fun SettingsScreen(
                             Text(stringResource(R.string.import_audio))
                         }
                         BeforePrayerEndsCard(settings, onUpdateSettings)
+                        SettingsPanel {
+                            Text(stringResource(R.string.alert_progress_title), style = MeeqatTypography.titleMedium, color = IvoryText)
+                            Text(stringResource(R.string.alert_progress_desc), style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AlertProgressDisplay.entries.forEach { mode ->
+                                    FilterChip(
+                                        selected = settings.alertProgressDisplay == mode,
+                                        onClick = { onUpdateSettings { it.copy(alertProgressDisplay = mode) } },
+                                        label = { Text(stringResource(mode.labelRes), style = MeeqatTypography.labelMedium) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ChampagneGold,
+                                            selectedLabelColor = ObsidianDeep,
+                                        ),
+                                    )
+                                }
+                            }
+                            Text(
+                                stringResource(settings.alertProgressDisplay.exampleRes),
+                                style = MeeqatTypography.labelSmall,
+                                color = ChampagneGold,
+                            )
+                        }
                         Text(stringResource(R.string.prayer_notifications), style = MeeqatTypography.titleMedium, color = ChampagneGold)
                         PrayerType.dailyPrayers.forEach { p ->
                             val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)

@@ -149,7 +149,6 @@ internal fun AlarmRingingScreen(
     val context = LocalContext.current
     val prayerType = PrayerType.fromStorageKey(payload.prayerKey)
     val prayerName = payload.prayerName
-    val ruleDesc = payload.ruleDesc
     val snoozeMinutes = payload.snoozeMinutes
     val repeat = payload.repeat
     var image by remember(payload) { mutableStateOf<ImageBitmap?>(null) }
@@ -175,6 +174,7 @@ internal fun AlarmRingingScreen(
     val superDue = payload.deadline(SnoozeKind.SUPER, now)
     val finalDue = payload.deadline(SnoozeKind.FINAL, now)
     val timeFormat = rememberClockFormat(zone)
+    val statusText = payload.dynamicStatusText(context, now)
     val windowEndText = if (payload.occurrence.endMillis == Long.MAX_VALUE) "" else
         timeFormat.format(Instant.ofEpochMilli(payload.occurrence.endMillis))
     Box(
@@ -226,7 +226,7 @@ internal fun AlarmRingingScreen(
                         color = Color.White,
                         textAlign = TextAlign.Center,
                     )
-                    if (ruleDesc.isNotBlank()) {
+                    if (statusText.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
                         Box(
                             modifier = Modifier
@@ -235,9 +235,10 @@ internal fun AlarmRingingScreen(
                                 .padding(horizontal = 16.dp, vertical = 6.dp),
                         ) {
                             Text(
-                                text = ruleDesc,
+                                text = statusText,
                                 style = MeeqatTypography.labelMedium,
                                 color = ChampagneGold,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }

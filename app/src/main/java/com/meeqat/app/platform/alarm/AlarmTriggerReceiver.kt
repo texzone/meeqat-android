@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.meeqat.app.MainActivity
 import com.meeqat.app.R
 import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.localized
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,9 +71,15 @@ class AlarmTriggerReceiver : BroadcastReceiver() {
         } else {
             NotificationChannelRegistry.CHANNEL_POPUP_ALERT
         }
+        val loc = context.localized()
         val prayerName = intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_NAME)
-            ?: context.getString(R.string.app_name)
-        val desc = intent.getStringExtra(AlarmRingingService.EXTRA_RULE_DESC).orEmpty()
+            ?: loc.getString(R.string.app_name)
+        val repeat = RepeatSpec.from(intent)
+        val desc = if (repeat != null) {
+            ActiveAlarmPayload(intent, repeat).dynamicStatusText(loc, System.currentTimeMillis())
+        } else {
+            intent.getStringExtra(AlarmRingingService.EXTRA_RULE_DESC).orEmpty()
+        }
         val ruleId = intent.getLongExtra(AlarmRingingService.EXTRA_RULE_ID, 0L)
         val notifId = 55_000 + ((ruleId.coerceAtLeast(0L) % 4_000L).toInt())
         val openPi = PendingIntent.getActivity(
@@ -84,11 +91,10 @@ class AlarmTriggerReceiver : BroadcastReceiver() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val repeat = RepeatSpec.from(intent)
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification_meeqat)
             .setContentTitle(prayerName)
-            .setContentText(desc.ifBlank { context.getString(R.string.prayer_alarms_title) })
+            .setContentText(desc.ifBlank { loc.getString(R.string.prayer_alarms_title) })
             .setAutoCancel(true)
             .setContentIntent(openPi)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

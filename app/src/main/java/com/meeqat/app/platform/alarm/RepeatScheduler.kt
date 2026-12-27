@@ -20,33 +20,55 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** The first trigger identifies an occurrence, even if its window crosses midnight. */
-data class RepeatSpec(val key: String, val minutes: Int, val endMillis: Long) {
+data class RepeatSpec(
+    val key: String,
+    val minutes: Int,
+    val endMillis: Long,
+    val windowStartMillis: Long = 0L,
+) {
     val isAlarm: Boolean get() = key.startsWith("alarm/")
 
     fun putInto(intent: Intent) {
         intent.putExtra(KEY, key)
         intent.putExtra(INTERVAL, minutes)
         intent.putExtra(END, endMillis)
+        intent.putExtra(WINDOW_START, windowStartMillis)
     }
 
     companion object {
         private const val KEY = "repeat_key"
         private const val INTERVAL = "repeat_interval"
         private const val END = "repeat_end"
+        private const val WINDOW_START = "repeat_window_start"
 
         fun from(intent: Intent): RepeatSpec? {
             val key = intent.getStringExtra(KEY) ?: return null
             val minutes = intent.getIntExtra(INTERVAL, 0)
             // Zero is a native alarm that can be snoozed but never repeats automatically.
             if (minutes !in 1..MAX_REPEAT_MINUTES && !(minutes == 0 && key.startsWith("alarm/"))) return null
-            return RepeatSpec(key, minutes, intent.getLongExtra(END, 0L))
+            return RepeatSpec(
+                key = key,
+                minutes = minutes,
+                endMillis = intent.getLongExtra(END, 0L),
+                windowStartMillis = intent.getLongExtra(WINDOW_START, 0L),
+            )
         }
 
-        fun alarm(id: Long, start: Instant, minutes: Int, end: Instant) =
-            RepeatSpec("alarm/$id/${start.toEpochMilli()}", minutes, end.toEpochMilli())
+        fun alarm(id: Long, start: Instant, minutes: Int, end: Instant, windowStart: Instant? = null) =
+            RepeatSpec(
+                key = "alarm/$id/${start.toEpochMilli()}",
+                minutes = minutes,
+                endMillis = end.toEpochMilli(),
+                windowStartMillis = windowStart?.toEpochMilli() ?: 0L,
+            )
 
         fun notification(prayer: PrayerType, start: Instant, minutes: Int, end: Instant) =
-            RepeatSpec("notification/${prayer.storageKey}/${start.toEpochMilli()}", minutes, end.toEpochMilli())
+            RepeatSpec(
+                key = "notification/${prayer.storageKey}/${start.toEpochMilli()}",
+                minutes = minutes,
+                endMillis = end.toEpochMilli(),
+                windowStartMillis = start.toEpochMilli(),
+            )
     }
 }
 

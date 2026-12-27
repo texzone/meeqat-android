@@ -568,4 +568,14 @@
     <string name="bpe_notif_ends_title">%1$s ختم ہونے میں %2$d منٹ</string>
     <string name="bpe_notif_incoming_title">%1$s میں %2$d منٹ</string>
     <string name="bpe_notif_body">%3$s میں %2$s تک %1$d منٹ [%4$s]</string>
+    <string name="alert_progress_title">پیش رفت کی نمایش</string>
+    <string name="alert_progress_desc">الارم اور بار بار آنے والی اطلاعات میں دکھایا جاتا ہے۔</string>
+    <string name="alert_progress_percent" formatted="false">فیصد گزرا</string>
+    <string name="alert_progress_percent_example" formatted="false">مثلاً 50% گزرا</string>
+    <string name="alert_progress_remaining_option">باقی وقت</string>
+    <string name="alert_progress_remaining_example">مثلاً 29 منٹ باقی</string>
+    <string name="alert_progress_both_option">دونوں</string>
+    <string name="alert_progress_both_example" formatted="false">مثلاً 50% گزرا، 29 منٹ باقی</string>
+    <string name="alert_progress_remaining">%1$s باقی</string>
+    <string name="alert_progress_both">%1$s، %2$s</string>
 </resources>

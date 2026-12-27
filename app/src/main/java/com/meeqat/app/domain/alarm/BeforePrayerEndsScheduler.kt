@@ -116,6 +116,7 @@ data class BeforePrayerEndsEvent(
     val fireAt: Instant,
     val targetTime: Instant,
     val minutesRemaining: Int,
+    val windowStart: Instant? = null,
 ) {
     val identifier: String
         get() = "meeqat_bpe_${target.storageKey}_${prayerLocalDate}_$minutesRemaining"
@@ -179,36 +180,44 @@ object BeforePrayerEndsScheduler {
                 if (!config.isTargetEnabled(target)) continue
                 val targetTime: Instant
                 val maxGapMinutes: Int?
+                val windowStart: Instant?
                 when (target) {
                     BeforePrayerEndsTarget.FAJR -> {
                         targetTime = dayTimes.fajr
                         maxGapMinutes = null
+                        windowStart = null
                     }
                     BeforePrayerEndsTarget.SUNRISE -> {
                         targetTime = dayTimes.sunrise
                         maxGapMinutes = ((dayTimes.sunrise.toEpochMilli() - dayTimes.fajr.toEpochMilli()) / 60_000L).toInt()
+                        windowStart = dayTimes.fajr
                     }
                     BeforePrayerEndsTarget.DHUHR -> {
                         targetTime = dayTimes.dhuhr
                         maxGapMinutes = ((dayTimes.dhuhr.toEpochMilli() - dayTimes.sunrise.toEpochMilli()) / 60_000L).toInt()
+                        windowStart = null
                     }
                     BeforePrayerEndsTarget.ASR -> {
                         targetTime = dayTimes.asr
                         maxGapMinutes = ((dayTimes.asr.toEpochMilli() - dayTimes.dhuhr.toEpochMilli()) / 60_000L).toInt()
+                        windowStart = dayTimes.dhuhr
                     }
                     BeforePrayerEndsTarget.MAGHRIB -> {
                         targetTime = dayTimes.maghrib
                         maxGapMinutes = ((dayTimes.maghrib.toEpochMilli() - dayTimes.asr.toEpochMilli()) / 60_000L).toInt()
+                        windowStart = dayTimes.asr
                     }
                     BeforePrayerEndsTarget.ISHA -> {
                         targetTime = dayTimes.isha
                         maxGapMinutes = ((dayTimes.isha.toEpochMilli() - dayTimes.maghrib.toEpochMilli()) / 60_000L).toInt()
+                        windowStart = dayTimes.maghrib
                     }
                     BeforePrayerEndsTarget.MIDNIGHT -> {
                         targetTime = dayTimes.middleOfTheNight
                         maxGapMinutes = if (targetTime.isAfter(dayTimes.isha)) {
                             ((targetTime.toEpochMilli() - dayTimes.isha.toEpochMilli()) / 60_000L).toInt()
                         } else null
+                        windowStart = if (targetTime.isAfter(dayTimes.isha)) dayTimes.isha else null
                     }
                 }
 
@@ -229,6 +238,7 @@ object BeforePrayerEndsScheduler {
                             fireAt = fireAt,
                             targetTime = targetTime,
                             minutesRemaining = minutes,
+                            windowStart = windowStart,
                         ),
                     )
                 }

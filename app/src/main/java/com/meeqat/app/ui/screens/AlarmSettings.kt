@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.NightSky
 import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.AlertProgressDisplay
 import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
@@ -74,6 +75,40 @@ internal fun AlarmSettings(
                     )
                     Text(
                         stringResource(mode.descRes),
+                        style = MeeqatTypography.bodyMedium,
+                        color = MutedIvory,
+                    )
+                }
+            }
+        }
+    }
+    Text(stringResource(R.string.alert_progress_title), style = MeeqatTypography.titleMedium, color = ChampagneGold)
+    Text(stringResource(R.string.alert_progress_desc), style = MeeqatTypography.bodyMedium, color = MutedIvory)
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AlertProgressDisplay.entries.forEach { mode ->
+            val active = settings.alertProgressDisplay == mode
+            val shape = RoundedCornerShape(14.dp)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(shape)
+                    .background(ObsidianCard)
+                    .border(1.dp, if (active) ChampagneGold else SubtleBorder, shape)
+                    .selectable(active, true, Role.RadioButton) {
+                        update { it.copy(alertProgressDisplay = mode) }
+                    }
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(active, onClick = null)
+                Column {
+                    Text(
+                        stringResource(mode.labelRes),
+                        style = MeeqatTypography.titleMedium,
+                        color = if (active) ChampagneGold else IvoryText,
+                    )
+                    Text(
+                        stringResource(mode.exampleRes),
                         style = MeeqatTypography.bodyMedium,
                         color = MutedIvory,
                     )
@@ -152,10 +187,20 @@ private fun AlarmBackgroundPicker(settings: AppSettings, update: ((AppSettings) 
     }
     var prayer by rememberSaveable { mutableStateOf(PrayerType.FAJR) }
     val sample = remember(context, settings, prayer, revision) {
-        val intent = ScheduleCoordinator.testAlarmIntent(context, settings, System.currentTimeMillis())
+        val nowMs = System.currentTimeMillis()
+        val intent = ScheduleCoordinator.testAlarmIntent(context, settings, nowMs)
+        val previewNow = java.time.Instant.ofEpochMilli(nowMs)
+        val previewSpec = RepeatSpec.alarm(
+            id = -1L,
+            start = previewNow,
+            minutes = 0,
+            end = previewNow.plusSeconds(29 * 60L),
+            windowStart = previewNow.minusSeconds(29 * 60L),
+        )
+        previewSpec.putInto(intent)
         intent.putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, prayer.storageKey)
         intent.putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, settings.customNameOrNull(prayer) ?: context.getString(prayer.labelRes))
-        ActiveAlarmPayload(intent, requireNotNull(RepeatSpec.from(intent)))
+        ActiveAlarmPayload(intent, previewSpec)
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {

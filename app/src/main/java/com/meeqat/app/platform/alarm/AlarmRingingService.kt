@@ -125,10 +125,11 @@ class AlarmRingingService : Service() {
             return PendingIntent.getBroadcast(this, 0, request, PendingIntent.FLAG_IMMUTABLE)
         }
 
+        val statusText = payload.dynamicStatusText(localized(), System.currentTimeMillis())
         val notif = NotificationCompat.Builder(this, NotificationChannelRegistry.CHANNEL_PRAYER_ALARM)
             .setSmallIcon(R.drawable.ic_notification_meeqat)
             .setContentTitle(payload.prayerName)
-            .setContentText(payload.ruleDesc.ifBlank { localized().getString(R.string.alarm_title) })
+            .setContentText(statusText.ifBlank { localized().getString(R.string.alarm_title) })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

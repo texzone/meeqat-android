@@ -568,4 +568,14 @@
     <string name="bpe_notif_ends_title">ينتهي %1$s خلال %2$d د</string>
     <string name="bpe_notif_incoming_title">%1$s خلال %2$d د</string>
     <string name="bpe_notif_body">باقي %1$d د على %2$s في %3$s [%4$s]</string>
+    <string name="alert_progress_title">عرض التقدم</string>
+    <string name="alert_progress_desc">يظهر في المنبّهات والإشعارات المتكررة.</string>
+    <string name="alert_progress_percent" formatted="false">النسبة المنقضية</string>
+    <string name="alert_progress_percent_example" formatted="false">مثال: مضى 50%</string>
+    <string name="alert_progress_remaining_option">الوقت المتبقي</string>
+    <string name="alert_progress_remaining_example">مثال: متبقي 29 دقيقة</string>
+    <string name="alert_progress_both_option">كلاهما</string>
+    <string name="alert_progress_both_example" formatted="false">مثال: مضى 50%، متبقي 29 دقيقة</string>
+    <string name="alert_progress_remaining">متبقي %1$s</string>
+    <string name="alert_progress_both">%1$s، %2$s</string>
 </resources>

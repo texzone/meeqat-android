@@ -2,6 +2,7 @@ package com.meeqat.app.data.prefs
 
 import android.content.Context
 import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.AlertProgressDisplay
 import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
 import com.meeqat.app.domain.alarm.BeforePrayerEndsTarget
 import com.meeqat.app.domain.model.AlarmBackground
@@ -64,6 +65,7 @@ object DirectBootSnapshotStore {
             put("final_minutes", settings.snoozeOptions.minutesBeforeEnd)
             put("alarms_master", settings.alarmsMasterEnabled)
             put("alarm_delivery", settings.alarmDeliveryMode.storageKey)
+            put("alert_progress_display", settings.alertProgressDisplay.storageKey)
             put("bpe_enabled", settings.beforePrayerEnds.enabled)
             put("bpe_lead", settings.beforePrayerEnds.clampedLeadMinutes)
             put("bpe_repeat_on", settings.beforePrayerEnds.repeatEnabled)
@@ -181,6 +183,7 @@ object DirectBootSnapshotStore {
                 ),
                 alarmsMasterEnabled = root.optBoolean("alarms_master", true),
                 alarmDeliveryMode = AlarmDeliveryMode.fromStorageKey(root.optString("alarm_delivery").ifBlank { null }),
+                alertProgressDisplay = AlertProgressDisplay.fromStorageKey(root.optString("alert_progress_display").ifBlank { null }),
                 beforePrayerEnds = BeforePrayerEndsConfig(
                     enabled = root.optBoolean("bpe_enabled", false),
                     leadMinutes = root.optInt("bpe_lead", 15).coerceIn(BeforePrayerEndsConfig.LEAD_RANGE),

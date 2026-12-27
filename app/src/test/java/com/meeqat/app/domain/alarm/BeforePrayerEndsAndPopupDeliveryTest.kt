@@ -28,10 +28,14 @@ import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.domain.share.SettingsShareCodec
 import com.meeqat.app.domain.share.ShareCategory
+import com.meeqat.app.platform.alarm.ActiveAlarmPayload
 import com.meeqat.app.platform.alarm.AlarmRingingService
 import com.meeqat.app.platform.alarm.AlarmTriggerReceiver
+import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.RepeatSpec
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
+import com.meeqat.app.platform.alarm.formatWindowProgress
+import com.meeqat.app.platform.notification.AthanTriggerReceiver
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
 import com.meeqat.app.platform.wallpaper.WallpaperStyle
 import com.meeqat.app.ui.ReliabilityStatus
@@ -245,5 +249,89 @@ class BeforePrayerEndsAndPopupDeliveryTest {
             assertTrue(latestSettings.beforePrayerEnds.repeatEnabled)
             assertEquals(5, latestSettings.beforePrayerEnds.repeatIntervalMinutes)
         }
+    }
+
+    @Test
+    fun dynamicAlertProgressRecalculatesOverTimeAcrossAlarmsRepeatsPersistenceAndShareCode() = runBlocking {
+        // 58-minute window: at +29m -> 50% elapsed, 29 minutes remaining; at +39m -> 67% elapsed, 19 minutes remaining
+        val winStart = 1_800_000_000_000L
+        val winEnd = winStart + 58 * 60_000L
+        val atHalf = winStart + 29 * 60_000L
+        val atLater = winStart + 39 * 60_000L
+
+        assertEquals("50% elapsed", app.formatWindowProgress(winStart, winEnd, atHalf, AlertProgressDisplay.PERCENT_ELAPSED))
+        assertEquals("29 minutes remaining", app.formatWindowProgress(winStart, winEnd, atHalf, AlertProgressDisplay.TIME_REMAINING))
+        assertEquals("50% elapsed, 29 minutes remaining", app.formatWindowProgress(winStart, winEnd, atHalf, AlertProgressDisplay.BOTH))
+
+        // ActiveAlarmPayload computes dynamic text as time advances rather than showing static "50% elapsed"
+        val spec = RepeatSpec("alarm/1/$atHalf", 10, winEnd, winStart)
+        val intent = Intent(app, AlarmTriggerReceiver::class.java).apply {
+            ActiveAlarmPayload.attach(this, AppSettings(alertProgressDisplay = AlertProgressDisplay.BOTH), spec, customLabel = "")
+            putExtra(AlarmRingingService.EXTRA_RULE_DESC, "50% elapsed")
+        }
+        val payload = ActiveAlarmPayload(intent, spec)
+        assertEquals("50% elapsed, 29 minutes remaining", payload.dynamicStatusText(app, atHalf))
+        assertEquals("67% elapsed, 19 minutes remaining", payload.dynamicStatusText(app, atLater))
+        assertEquals("50% elapsed", payload.dynamicStatusText(app, winStart - 5 * 60_000L))
+
+        val snoozedPayload = ActiveAlarmPayload(payload.snoozeIntent("Snoozed"), spec)
+        assertEquals("67% elapsed, 19 minutes remaining · Snoozed", snoozedPayload.dynamicStatusText(app, atLater))
+
+        // Repeating prayer notification follow-up displays dynamic live progress instead of static entry text
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+        val nowMs = System.currentTimeMillis()
+        val liveStart = nowMs - 39 * 60_000L
+        val liveEnd = nowMs + 19 * 60_000L
+        val repeatSpec = RepeatSpec("notification/dhuhr/$liveStart", 10, liveEnd, liveStart)
+        val firstNotif = Intent(app, AthanTriggerReceiver::class.java).apply {
+            putExtra(AthanTriggerReceiver.EXTRA_IS_REMINDER, false)
+            putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, false)
+            putExtra(AthanTriggerReceiver.EXTRA_TITLE, "Dhuhr Time")
+            putExtra(AthanTriggerReceiver.EXTRA_BODY, "Dhuhr has entered in New York (12:00 PM)")
+            putExtra(AthanTriggerReceiver.EXTRA_PROGRESS_DISPLAY, AlertProgressDisplay.BOTH.storageKey)
+            RepeatScheduler.attach(this, repeatSpec)
+        }
+        assertTrue(RepeatScheduler.onDelivery(app, firstNotif, liveStart))
+        val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val followUpIntent = shadowOf(am).scheduledAlarms
+            .map { shadowOf(it.operation).savedIntent }
+            .first { RepeatScheduler.isFollowUp(it) && RepeatSpec.from(it)?.key == repeatSpec.key }
+        val due = followUpIntent.getLongExtra("repeat_due", 0L)
+        assertTrue(due > 0L)
+        // Fire the follow-up right now (at ~67% elapsed, 19 min remaining)
+        val prefs = app.createDeviceProtectedStorageContext().getSharedPreferences("active_repeats", Context.MODE_PRIVATE)
+        prefs.edit().putLong(repeatSpec.key, due).apply()
+        AthanTriggerReceiver().onReceive(app, followUpIntent)
+        val postedBody = shadowOf(nm).allNotifications
+            .firstOrNull { it.extras.getString("android.title") == "Dhuhr Time" }
+            ?.extras?.getCharSequence("android.text")?.toString().orEmpty()
+        assertTrue("Expected dynamic progress in repeating notification body, got: $postedBody",
+            postedBody.contains("% elapsed") && postedBody.contains("remaining"))
+
+        // Persistence (SettingsRepository + DirectBootSnapshotStore) and MQ1- share TLV 0x13
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val repo = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = scope) {
+                app.cacheDir.resolve("progress_persist_${System.nanoTime()}.preferences_pb")
+            },
+        )
+        val saved = repo.update { it.copy(alertProgressDisplay = AlertProgressDisplay.TIME_REMAINING) }
+        assertEquals(AlertProgressDisplay.TIME_REMAINING, saved.alertProgressDisplay)
+        DirectBootSnapshotStore.save(app, saved, emptyList())
+        assertEquals(AlertProgressDisplay.TIME_REMAINING, DirectBootSnapshotStore.load(app)!!.settings.alertProgressDisplay)
+
+        val code = SettingsShareCodec.encode(
+            settings = saved,
+            alarmRules = listOf(PrayerAlarmRule(id = 1, prayer = PrayerType.FAJR, enabled = true)),
+            alarmDefaults = AlarmDefaults(),
+            wallpaperStyle = WallpaperStyle(),
+            appLanguageCode = null,
+            categories = setOf(ShareCategory.ALARMS),
+        )
+        val bundle = SettingsShareCodec.decode(code)
+        assertEquals(0, bundle.ignoredPlatformExtrasCount)
+        assertEquals(AlertProgressDisplay.TIME_REMAINING, bundle.alertProgressDisplay)
     }
 }

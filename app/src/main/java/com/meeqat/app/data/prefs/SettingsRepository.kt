@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.AlertProgressDisplay
 import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
 import com.meeqat.app.domain.alarm.BeforePrayerEndsTarget
 import com.meeqat.app.domain.model.AlarmBackground
@@ -84,6 +85,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val SKIPPED_ALARMS = stringSetPreferencesKey("skipped_alarm_dates")
         val ALARMS_MASTER = booleanPreferencesKey("alarms_master")
         val ALARM_DELIVERY_MODE = stringPreferencesKey("alarm_delivery_mode")
+        val ALERT_PROGRESS_DISPLAY = stringPreferencesKey("alert_progress_display")
         val BPE_ENABLED = booleanPreferencesKey("bpe_enabled")
         val BPE_LEAD_MIN = intPreferencesKey("bpe_lead_min")
         val BPE_REPEAT_ENABLED = booleanPreferencesKey("bpe_repeat_enabled")
@@ -229,6 +231,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             }.toMap(),
             alarmsMasterEnabled = prefs[Keys.ALARMS_MASTER] ?: true,
             alarmDeliveryMode = AlarmDeliveryMode.fromStorageKey(prefs[Keys.ALARM_DELIVERY_MODE]),
+            alertProgressDisplay = AlertProgressDisplay.fromStorageKey(prefs[Keys.ALERT_PROGRESS_DISPLAY]),
             beforePrayerEnds = BeforePrayerEndsConfig(
                 enabled = prefs[Keys.BPE_ENABLED] ?: false,
                 leadMinutes = (prefs[Keys.BPE_LEAD_MIN] ?: 15).coerceIn(BeforePrayerEndsConfig.LEAD_RANGE),
@@ -315,6 +318,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             prefs[Keys.SKIPPED_ALARMS] = settings.skippedAlarmDates.map { (id, date) -> "$id:$date" }.toSet()
             prefs[Keys.ALARMS_MASTER] = settings.alarmsMasterEnabled
             prefs[Keys.ALARM_DELIVERY_MODE] = settings.alarmDeliveryMode.storageKey
+            prefs[Keys.ALERT_PROGRESS_DISPLAY] = settings.alertProgressDisplay.storageKey
             prefs[Keys.BPE_ENABLED] = settings.beforePrayerEnds.enabled
             prefs[Keys.BPE_LEAD_MIN] = settings.beforePrayerEnds.clampedLeadMinutes
             prefs[Keys.BPE_REPEAT_ENABLED] = settings.beforePrayerEnds.repeatEnabled
